@@ -19,8 +19,12 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 CREATE TABLE IF NOT EXISTS public.meals (
   id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
-  name text NOT NULL,
+  name text,
+  description text,
   calories integer NOT NULL,
+  protein_g numeric DEFAULT 0,
+  carbs_g numeric DEFAULT 0,
+  fat_g numeric DEFAULT 0,
   logged_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -134,6 +138,10 @@ CREATE POLICY "Acesso aos exercícios do treino próprio" ON public.workout_exer
   USING (EXISTS (SELECT 1 FROM public.workouts WHERE id = workout_id AND user_id = auth.uid()));
 CREATE POLICY "Inserção nos exercícios do treino próprio" ON public.workout_exercises FOR INSERT 
   WITH CHECK (EXISTS (SELECT 1 FROM public.workouts WHERE id = workout_id AND user_id = auth.uid()));
+CREATE POLICY "Atualização de exercícios do treino próprio" ON public.workout_exercises FOR UPDATE
+  USING (EXISTS (SELECT 1 FROM public.workouts WHERE id = workout_id AND user_id = auth.uid()));
+CREATE POLICY "Remoção de exercícios do treino próprio" ON public.workout_exercises FOR DELETE
+  USING (EXISTS (SELECT 1 FROM public.workouts WHERE id = workout_id AND user_id = auth.uid()));
 
 -- Políticas de Logs
 CREATE POLICY "Usuários podem ver apenas seus logs" ON public.workout_logs FOR SELECT USING (auth.uid() = user_id);
@@ -153,8 +161,9 @@ CREATE POLICY "Usuários podem inserir registros de dor" ON public.pain_logs FOR
 CREATE POLICY "Usuários podem inserir feedback" ON public.pilot_feedback FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Usuários veem apenas o próprio feedback" ON public.pilot_feedback FOR SELECT USING (auth.uid() = user_id);
 
--- Políticas de Exercícios (Somente Leitura)
+-- Políticas de Exercícios
 CREATE POLICY "Qualquer um logado pode ler os exercícios" ON public.exercises FOR SELECT USING (auth.role() = 'authenticated');
+CREATE POLICY "Usuários autenticados podem cadastrar exercícios" ON public.exercises FOR INSERT WITH CHECK (auth.role() = 'authenticated');
 
 -- ==========================================
 -- 5. TRIGGERS
