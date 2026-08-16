@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../shared/lib/supabase';
-import { ArrowRight, Droplets } from 'lucide-react';
+import { ArrowRight, Droplets, Star } from 'lucide-react';
 import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 
 const Home: React.FC = () => {
@@ -10,6 +10,11 @@ const Home: React.FC = () => {
   const [profile, setProfile] = useState<any>(null);
   const [caloriesConsumed, setCaloriesConsumed] = useState(0);
   const [painHistory, setPainHistory] = useState<{ name: string; dor: number }[]>([]);
+
+  // Feedback widget state
+  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [feedbackRating, setFeedbackRating] = useState(0);
+  const [feedbackComment, setFeedbackComment] = useState('');
 
   useEffect(() => {
     const fetchData = async () => {
@@ -66,7 +71,7 @@ const Home: React.FC = () => {
           }));
         setPainHistory(history);
       } else {
-        // fallback visuál se não houver histórico
+        // fallback visual se não houver histórico
         setPainHistory([{ name: 'Hoje', dor: profileData?.pain_level_avg || 3 }]);
       }
       
@@ -75,6 +80,19 @@ const Home: React.FC = () => {
 
     fetchData();
   }, [navigate]);
+
+  const handleFeedback = async () => {
+    if (!feedbackRating) {
+      alert('Por favor, selecione uma nota de 1 a 5 estrelas.');
+      return;
+    }
+    await supabase.from('pilot_feedback').insert({
+      user_id: profile.id,
+      rating: feedbackRating,
+      comments: feedbackComment
+    });
+    setFeedbackSent(true);
+  };
 
   if (loading || !profile) {
     return <div style={{ padding: '24px', textAlign: 'center' }}>Carregando...</div>;
@@ -177,14 +195,51 @@ const Home: React.FC = () => {
       </div>
 
       {/* Pesquisa de Validação */}
-      <div className="card" style={{ marginTop: '16px', textAlign: 'center' }}>
-        <h3 style={{ fontSize: '14px', marginBottom: '8px' }}>Pesquisa Acadêmica (Piloto)</h3>
-        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '12px', lineHeight: 1.4 }}>
-          Ajude-nos a validar a acurácia dos treinos gerados pela nossa Inteligência Artificial (Gemini) em relação aos padrões clínicos.
-        </p>
-        <button className="btn btn-primary" style={{ width: '100%', fontSize: '13px' }} onClick={() => alert('Formulário registrado! Obrigado por contribuir com a pesquisa do KneeHealth.')}>
-          Avaliar Adaptação de Hoje
-        </button>
+      <div className="card" style={{ marginTop: '16px' }}>
+        <h3 style={{ fontSize: '14px', marginBottom: '8px', textAlign: 'center' }}>Pesquisa Acadêmica (Piloto)</h3>
+        
+        {feedbackSent ? (
+          <div style={{ padding: '16px', backgroundColor: '#d1e7dd', color: '#0f5132', borderRadius: '8px', textAlign: 'center', fontSize: '13px' }}>
+            Obrigado pelo seu feedback! Ele é crucial para a pesquisa clínica do KneeHealth.
+          </div>
+        ) : (
+          <>
+            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '16px', lineHeight: 1.4, textAlign: 'center' }}>
+              Ajude-nos a validar a acurácia dos treinos gerados pela nossa IA em relação aos padrões ortopédicos. Como você avalia a adaptação do treino de hoje para o seu nível de dor?
+            </p>
+            
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '16px' }}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Star
+                  key={star}
+                  size={28}
+                  fill={star <= feedbackRating ? '#ffc107' : 'none'}
+                  color={star <= feedbackRating ? '#ffc107' : '#dee2e6'}
+                  onClick={() => setFeedbackRating(star)}
+                  style={{ cursor: 'pointer', transition: 'all 0.2s' }}
+                />
+              ))}
+            </div>
+
+            {feedbackRating > 0 && (
+              <>
+                <textarea 
+                  placeholder="Deixe um comentário clínico (opcional)"
+                  style={{ 
+                    width: '100%', padding: '10px', fontSize: '13px', 
+                    borderRadius: '8px', border: '1px solid #ddd',
+                    marginBottom: '12px', resize: 'vertical', minHeight: '60px'
+                  }}
+                  value={feedbackComment}
+                  onChange={(e) => setFeedbackComment(e.target.value)}
+                />
+                <button className="btn btn-primary" style={{ width: '100%', fontSize: '13px' }} onClick={handleFeedback}>
+                  Enviar Avaliação
+                </button>
+              </>
+            )}
+          </>
+        )}
       </div>
       
     </div>

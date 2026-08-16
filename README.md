@@ -11,7 +11,7 @@ KneeHealth é uma aplicação *fullstack* focada em auxiliar indivíduos com dor
 ## 🏗 Arquitetura
 A aplicação adota um padrão de clientes desacoplados:
 - O **Frontend** se comunica diretamente com o Supabase para operações CRUD rápidas (histórico de dor, treinos salvos, perfil) visando menor latência.
-- O **Backend** atua como uma camada segura (BFF - Backend For Frontend) que esconde a chave de API do Gemini e orquestra os prompts (RAG) de reabilitação.
+- O **Backend** atua como uma camada segura (BFF - Backend For Frontend) que esconde a chave de API do Gemini e orquestra os prompts (Prompt Engineering Estruturado) de reabilitação.
 
 ## 🛠 Como rodar localmente
 
