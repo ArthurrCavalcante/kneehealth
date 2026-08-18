@@ -3,6 +3,8 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import axios from 'axios';
+import { requireAuth } from './src/middleware/auth.js';
+import { validateRequest, generateWorkoutSchema, swapExerciseSchema, generateDietSchema } from './src/middleware/validate.js';
 
 dotenv.config();
 
@@ -16,7 +18,7 @@ const PORT = process.env.PORT || 3001;
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 // Rota 1: Gerador de Treino com IA (Gemini)
-app.post('/api/generate-workout', async (req, res) => {
+app.post('/api/generate-workout', requireAuth, validateRequest(generateWorkoutSchema), async (req, res) => {
   try {
     const { painLevel, equipment, duration, focus } = req.body;
     
@@ -102,7 +104,7 @@ app.get('/api/external-exercises', async (req, res) => {
 });
 
 // Rota 3: Trocar um exercício específico (Gemini)
-app.post('/api/swap-exercise', async (req, res) => {
+app.post('/api/swap-exercise', requireAuth, validateRequest(swapExerciseSchema), async (req, res) => {
   try {
     const { currentExercise, painLevel } = req.body;
     
@@ -137,7 +139,7 @@ Retorne EXATAMENTE UM JSON:
 });
 
 // Rota 4: Gerador de Dieta com IA
-app.post('/api/generate-diet', async (req, res) => {
+app.post('/api/generate-diet', requireAuth, validateRequest(generateDietSchema), async (req, res) => {
   try {
     const { targetCalories } = req.body;
     

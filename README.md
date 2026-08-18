@@ -43,14 +43,35 @@ VITE_SUPABASE_ANON_KEY=sua_anon_key
 VITE_BACKEND_URL=http://localhost:3001
 ```
 
-### 3. Executando
-No terminal do backend:
+### 🚀 Como Executar
+
+### Opção 1: Via Docker (Recomendado)
+Certifique-se de ter o Docker e Docker Compose instalados.
+Na raiz do projeto, execute:
 ```bash
+docker-compose up --build
+```
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:3001`
+
+### Opção 2: Execução Manual
+
+#### Pré-requisitos
+- Node.js v20+
+- Chave da API do Google Gemini
+- Conta no Supabase (com projeto configurado)
+
+#### Backend
+```bash
+cd backend
+npm install
 npm start
 ```
 
-No terminal do frontend:
+#### Frontend
 ```bash
+cd frontend
+npm install
 npm run dev
 ```
 

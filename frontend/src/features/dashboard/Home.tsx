@@ -1,103 +1,44 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../shared/lib/supabase';
 import { ArrowRight, Droplets, Star } from 'lucide-react';
 import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
+import { useDashboardData } from '../../shared/hooks/useDashboardData';
 
 const Home: React.FC = () => {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState<any>(null);
-  const [caloriesConsumed, setCaloriesConsumed] = useState(0);
-  const [painHistory, setPainHistory] = useState<{ name: string; dor: number }[]>([]);
+  const { data, isLoading, isError } = useDashboardData();
 
   // Feedback widget state
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [feedbackRating, setFeedbackRating] = useState(0);
   const [feedbackComment, setFeedbackComment] = useState('');
 
-  useEffect(() => {
-    const fetchData = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      
-      if (!user) {
-        navigate('/onboarding');
-        return;
-      }
-
-      // 1. Puxar perfil
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
-        
-      if (!profileData) {
-        navigate('/onboarding');
-        return;
-      }
-      setProfile(profileData);
-
-      // 2. Calcular calorias consumidas hoje
-      const today = new Date();
-      today.setHours(0,0,0,0);
-      
-      const { data: mealsData } = await supabase
-        .from('meals')
-        .select('calories')
-        .eq('user_id', user.id)
-        .gte('logged_at', today.toISOString());
-        
-      if (mealsData) {
-        const total = mealsData.reduce((acc, curr) => acc + curr.calories, 0);
-        setCaloriesConsumed(total);
-      }
-      
-      // 3. Buscar histórico de dor dos últimos 7 dias
-      const { data: painLogs } = await supabase
-        .from('pain_logs')
-        .select('pain_level, logged_at')
-        .eq('user_id', user.id)
-        .order('logged_at', { ascending: false })
-        .limit(7);
-
-      if (painLogs && painLogs.length > 0) {
-        const days = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-        const history = painLogs
-          .reverse()
-          .map((log) => ({
-            name: days[new Date(log.logged_at).getDay()],
-            dor: log.pain_level,
-          }));
-        setPainHistory(history);
-      } else {
-        // fallback visual se não houver histórico
-        setPainHistory([{ name: 'Hoje', dor: profileData?.pain_level_avg || 3 }]);
-      }
-      
-      setLoading(false);
-    };
-
-    fetchData();
-  }, [navigate]);
-
   const handleFeedback = async () => {
     if (!feedbackRating) {
       alert('Por favor, selecione uma nota de 1 a 5 estrelas.');
       return;
     }
-    await supabase.from('pilot_feedback').insert({
-      user_id: profile.id,
-      rating: feedbackRating,
-      comments: feedbackComment
-    });
-    setFeedbackSent(true);
+    if (data?.profile) {
+      await supabase.from('pilot_feedback').insert({
+        user_id: data.profile.id,
+        rating: feedbackRating,
+        comments: feedbackComment
+      });
+      setFeedbackSent(true);
+    }
   };
 
-  if (loading || !profile) {
+  if (isLoading) {
     return <div style={{ padding: '24px', textAlign: 'center' }}>Carregando...</div>;
   }
 
+  if (isError || !data?.profile) {
+    navigate('/onboarding');
+    return null;
+  }
+
+  const { profile, caloriesConsumed, painHistory } = data;
   const target = profile.target_calories || 2000;
   const remaining = target - caloriesConsumed;
   const progressPercent = Math.min(100, Math.max(0, (caloriesConsumed / target) * 100));
