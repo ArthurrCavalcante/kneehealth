@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateSafeWorkout, EXERCISE_DATABASE } from '../exercises';
+import { generateSafeWorkout } from '../exercises';
 
 describe('Lógica Clínica: generateSafeWorkout', () => {
   it('Deve restringir severamente (apenas baixo impacto e específicos) quando dor > 5', () => {

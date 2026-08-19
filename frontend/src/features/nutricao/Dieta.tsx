@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Mic, Send, Sparkles, Check } from 'lucide-react';
+import { Send, Sparkles, Check } from 'lucide-react';
 import { supabase } from '../../shared/lib/supabase';
 import CircularProgress from '../../shared/components/CircularProgress';
-import { generateDiet, type MealPlan } from '../../shared/lib/ai';
+import { generateDiet, analyzeMeal, type MealPlan } from '../../shared/lib/ai';
 
 const Dieta: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'diary' | 'plan'>('diary');
@@ -20,58 +20,66 @@ const Dieta: React.FC = () => {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Scroll chat to bottom
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatMessages]);
+    fetchUserData();
+  }, []);
 
-  useEffect(() => {
-    const fetchMeals = async () => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const user = sessionData?.session?.user;
+  const fetchUserData = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // Buscar target_calories e diet_plan do perfil
       const { data: profile } = await supabase
         .from('profiles')
-        .select('target_calories, diet_plan')
+        .select('*')
         .eq('id', user.id)
         .single();
-        
-      if (profile?.target_calories) setMaxCalories(profile.target_calories);
-      if (profile?.diet_plan && Array.isArray(profile.diet_plan)) {
-        setDietPlan(profile.diet_plan);
+
+      if (profile) {
+        setMaxCalories(profile.target_calories || 2000);
+        if (profile.diet_plan && profile.diet_plan.length > 0) {
+          setDietPlan(profile.diet_plan);
+        }
       }
 
       // Buscar refeições de hoje
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      const { data } = await supabase
+      const { data: todayMeals } = await supabase
         .from('meals')
         .select('*')
         .eq('user_id', user.id)
         .gte('logged_at', today.toISOString())
         .order('logged_at', { ascending: false });
 
-      if (data) {
-        setLogs(data);
-        const totalCal = data.reduce((a, m) => a + (m.calories || 0), 0);
-        const totalProt = data.reduce((a, m) => a + (m.protein_g || 0), 0);
-        const totalCarbs = data.reduce((a, m) => a + (m.carbs_g || 0), 0);
-        const totalFat = data.reduce((a, m) => a + (m.fat_g || 0), 0);
-        setConsumedCalories(totalCal);
-        setMacros({ protein: totalProt, carbs: totalCarbs, fat: totalFat });
+      if (todayMeals) {
+        setLogs(todayMeals);
+        
+        let cals = 0;
+        let prots = 0;
+        let c = 0;
+        let f = 0;
+        todayMeals.forEach(meal => {
+          cals += meal.calories || 0;
+          prots += meal.protein_g || 0;
+          c += meal.carbs_g || 0;
+          f += meal.fat_g || 0;
+        });
+        
+        setConsumedCalories(cals);
+        setMacros({ protein: prots, carbs: c, fat: f });
       }
-    };
-    fetchMeals();
-  }, []);
+    } catch (error) {
+      console.error('Erro ao buscar dados:', error);
+    }
+  };
 
   const handleSendMessage = async () => {
     if (!inputText.trim()) return;
     const userText = inputText;
     setInputText('');
     setSaving(true);
-    
+
     // Add user message
     setChatMessages(prev => [...prev, { role: 'user', text: userText }]);
 
@@ -80,40 +88,59 @@ const Dieta: React.FC = () => {
       const user = sessionData?.session?.user;
       if (!user) throw new Error("Usuário não autenticado");
 
-      // Simulação da chamada de IA
-      const fakeCalories = Math.floor(Math.random() * 300) + 200;
-      const fakeProtein = Math.floor(fakeCalories * 0.25 / 4);
-      
-      const { data, error } = await supabase
+      // Analisar refeição com IA real (substitui Math.random())
+      setChatMessages(prev => [...prev, { role: 'bot', text: '⏳ Analisando sua refeição...' }]);
+      const analysis = await analyzeMeal(userText);
+
+      if (!analysis) {
+        setChatMessages(prev => [...prev, { role: 'bot', text: 'Não consegui analisar. Descreva melhor a refeição (ex: "arroz e feijão com frango grelhado").' }]);
+        setSaving(false);
+        return;
+      }
+
+      const { data } = await supabase
         .from('meals')
-        .insert([{ 
-          user_id: user.id, 
-          description: userText, 
-          calories: fakeCalories,
-          protein_g: fakeProtein,
-          carbs_g: Math.floor(fakeCalories * 0.50 / 4),
-          fat_g: Math.floor(fakeCalories * 0.25 / 9)
+        .insert([{
+          user_id: user.id,
+          name: analysis.name,
+          description: userText,
+          calories: analysis.calories,
+          protein_g: analysis.protein_g,
+          carbs_g: analysis.carbs_g,
+          fat_g: analysis.fat_g
         }])
         .select()
         .single();
 
       if (data) {
         setLogs([data, ...logs]);
-        setConsumedCalories(c => c + fakeCalories);
-        setMacros(m => ({ protein: m.protein + fakeProtein, carbs: m.carbs + Math.floor(fakeCalories * 0.50 / 4), fat: m.fat + Math.floor(fakeCalories * 0.25 / 9) }));
+        setConsumedCalories(c => c + analysis.calories);
+        setMacros(m => ({
+          protein: m.protein + analysis.protein_g,
+          carbs: m.carbs + analysis.carbs_g,
+          fat: m.fat + analysis.fat_g
+        }));
       }
-      
-      // Simulate bot typing delay
-      setTimeout(() => {
-        setChatMessages(prev => [...prev, { 
-          role: 'bot', 
-          text: `Anotado: ${fakeCalories} kcal · ${fakeProtein} g de proteína. Ótima escolha!` 
-        }]);
-        setSaving(false);
-      }, 1000);
+
+      const confidenceNote = analysis.confidence === 'baixa'
+        ? ' (estimativa com baixa confiança — tente descrever com mais detalhes)'
+        : analysis.confidence === 'média'
+        ? ' (estimativa por IA)'
+        : '';
+
+      // Remove "analisando" e adiciona resposta final
+      setChatMessages(prev => [
+        ...prev.filter(m => m.text !== '⏳ Analisando sua refeição...'),
+        {
+          role: 'bot',
+          text: `✅ ${analysis.name}: ~${analysis.calories} kcal · ${analysis.protein_g.toFixed(0)}g proteína · ${analysis.carbs_g.toFixed(0)}g carbs · ${analysis.fat_g.toFixed(0)}g gordura${confidenceNote}`
+        }
+      ]);
+      setSaving(false);
 
     } catch (err) {
       console.error("Erro ao salvar refeição:", err);
+      setChatMessages(prev => prev.filter(m => m.text !== '⏳ Analisando sua refeição...'));
       setChatMessages(prev => [...prev, { role: 'bot', text: 'Desculpe, não consegui registrar isso. Tente novamente!' }]);
       setSaving(false);
     }
@@ -142,11 +169,12 @@ const Dieta: React.FC = () => {
       const user = sessionData?.session?.user;
       if (!user) throw new Error("Usuário não autenticado");
 
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from('meals')
-        .insert([{ 
-          user_id: user.id, 
-          description: meal.name + ' (' + meal.description + ')', 
+        .insert([{
+          user_id: user.id,
+          name: meal.name,
+          description: meal.name + ' (' + meal.description + ')',
           calories: meal.calories,
           protein_g: meal.protein_g,
           carbs_g: meal.carbs_g,

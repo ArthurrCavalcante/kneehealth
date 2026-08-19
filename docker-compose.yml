@@ -10,21 +10,20 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      - NODE_ENV=development
-    volumes:
-      - ./backend:/app
-      - /app/node_modules
+      - NODE_ENV=production
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        # Variáveis VITE_* precisam ser passadas como build args
+        # pois são embedded nos arquivos JS pelo Vite no momento do build.
+        # Valores lidos do .env na raiz do projeto.
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+        VITE_BACKEND_URL: ${VITE_BACKEND_URL:-http://localhost:3001}
     ports:
-      - "5173:5173"
-    env_file:
-      - ./.env
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
+      - "80:80"
     depends_on:
       - backend

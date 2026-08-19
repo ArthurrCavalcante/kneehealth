@@ -46,12 +46,17 @@ const Home: React.FC = () => {
   // Data de hoje formatada
   const dateStr = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
+  // Dias no programa calculados a partir do created_at real do perfil
+  const daysInProgram = profile.created_at
+    ? Math.max(1, Math.floor((Date.now() - new Date(profile.created_at).getTime()) / (1000 * 60 * 60 * 24)) + 1)
+    : 1;
+
   return (
     <div>
       <div style={{ marginBottom: '24px' }}>
         <h1 style={{ fontSize: '28px', fontWeight: 'bold' }}>Bom dia!</h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '14px', textTransform: 'capitalize' }}>
-          {dateStr} · Dia 12 do seu programa
+          {dateStr} · Dia {daysInProgram} do seu programa
         </p>
       </div>
       

@@ -43,12 +43,28 @@ const Onboarding: React.FC = () => {
         });
 
         if (authError) throw authError;
-        user = authData.user;
+        user = authData.user as any;
       }
 
-      // 2. Calcular target calories (simplificado)
+      // 2. Calcular TDEE com Harris-Benedict revisado (Mifflin-St Jeor)
       const peso = parseFloat(formData.peso) || 70;
-      const targetCalories = Math.round(peso * 24 * 0.8); // Déficit de 20% aprox
+      const altura = parseFloat(formData.altura) || 170;
+      const idade = parseInt(formData.idade) || 30;
+
+      // TMB (usando fórmula neutra sem distinção de sexo, padrão para app inclusivo)
+      const tmb = (10 * peso) + (6.25 * altura) - (5 * idade) + 5;
+
+      const fatoresAtividade: Record<string, number> = {
+        sedentario: 1.2,
+        leve: 1.375,
+        moderado: 1.55,
+        ativo: 1.725
+      };
+      const fatorAtividade = fatoresAtividade[formData.nivelAtividade] ?? 1.2;
+      const tdee = Math.round(tmb * fatorAtividade);
+
+      // Déficit seguro de 300 kcal (não compromete recuperação articular)
+      const targetCalories = Math.max(1200, tdee - 300);
 
       // 3. Salvar perfil
       if (user) {

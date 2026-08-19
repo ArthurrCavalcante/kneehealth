@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, CheckCircle, RefreshCcw, AlertTriangle, TrendingUp, Square, Minus, Plus, Sparkles, Trophy, Trash2, Edit3, PlusCircle, X } from 'lucide-react';
+import { Play, CheckCircle, RefreshCcw, AlertTriangle, TrendingUp, Square, Minus, Plus, Sparkles, Trophy, Trash2, Edit3, PlusCircle } from 'lucide-react';
 import { supabase } from '../../shared/lib/supabase';
-import { getTodaysWorkout, saveGeneratedWorkout, saveWorkoutLog, getWeightHistory, removeExerciseFromWorkout, updateWorkoutExercise, addExerciseToWorkout, type Workout } from '../../shared/lib/workout';
+import { getTodaysWorkout, saveGeneratedWorkout, saveWorkoutLog, getWeightHistory, removeExerciseFromWorkout, updateWorkoutExercise, addExerciseToWorkout, swapWorkoutExercise, type Workout } from '../../shared/lib/workout';
 import { generateWorkout, swapExercise } from '../../shared/lib/ai';
 
 interface ExerciseState {
@@ -147,19 +147,33 @@ const Treinos: React.FC = () => {
 
   const handleSwap = async (id: string) => {
     const ex = exercises.find(e => e.workout_exercise_id === id);
-    if (!ex) return;
+    if (!ex || !workout) return;
     setSwappingId(id);
     try {
+      // 1. Pedir à IA um substituto
       const data = await swapExercise(ex.name, painLevel);
-      if (data?.name) {
-        setExercises(exercises.map(e =>
-          e.workout_exercise_id === id
-            ? { ...e, name: data.name, notes: `✨ IA: ${data.notes || 'Substituído para mais segurança'}` }
-            : e
-        ));
-      } else {
+      if (!data?.name) {
         alert('Não foi possível trocar. Backend está offline?');
+        return;
       }
+
+      // 2. Persistir no banco via RPC
+      const ok = await swapWorkoutExercise(workout.id, ex.exercise_id, {
+        name: data.name,
+        patellar_impact: (data as any).patellar_impact || 'medium'
+      });
+
+      if (!ok) {
+        alert('Erro ao salvar a troca no banco. Tente novamente.');
+        return;
+      }
+
+      // 3. Atualizar estado local somente após confirmação do banco
+      setExercises(exercises.map(e =>
+        e.workout_exercise_id === id
+          ? { ...e, name: data.name, notes: `✨ IA: ${data.notes || 'Substituído para mais segurança'}` }
+          : e
+      ));
     } finally {
       setSwappingId(null);
     }
@@ -174,8 +188,12 @@ const Treinos: React.FC = () => {
         weight_used: ex.weight,
         sets_completed: ex.completedSeries,
       }));
-      await saveWorkoutLog(userId, workout.id, painLevel, logs);
-      setDone(true);
+      const saved = await saveWorkoutLog(userId, workout.id, painLevel, logs);
+      if (saved) {
+        setDone(true);
+      } else {
+        alert('Erro ao salvar treino. Verifique sua conexão e tente novamente.');
+      }
     } catch (err) {
       alert('Erro ao salvar treino.');
     } finally {

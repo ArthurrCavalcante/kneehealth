@@ -1,10 +1,12 @@
+import { CLINICAL_PAIN_THRESHOLD } from './clinicalPolicy';
+
 export interface Exercise {
   id: string;
   name: string;
   type: 'strength' | 'cardio' | 'mobility';
   chain: 'closed' | 'open' | 'na'; // cadeia fechada / aberta
   patellarImpact: 'low' | 'medium' | 'high'; // impacto na articulação patelofemoral
-  maxFlexionDegrees: number; // ex: 90 para não descer muito, 45 para algo seguro, 180 para livre
+  maxFlexionDegrees: number;
 }
 
 export const EXERCISE_DATABASE: Exercise[] = [
@@ -59,19 +61,19 @@ export const EXERCISE_DATABASE: Exercise[] = [
 ];
 
 export const generateSafeWorkout = (painLevel: number): Exercise[] => {
-  // Regra baseada na dor reportada.
-  // Se dor alta (> 5), apenas isometricos e cardio de baixo impacto.
-  // Se dor média (3-5), adicionar mobilidade e cadeia fechada controlada.
-  // Se dor baixa (< 3), permite progressão cuidadosa.
-  
-  if (painLevel > 5) {
+  // Fonte única: CLINICAL_PAIN_THRESHOLD (de clinicalPolicy.ts)
+  // Dor severa (> threshold): apenas isométricos/cardio de baixo impacto
+  // Dor moderada (3 - threshold): cadeia fechada controlada
+  // Dor leve (< 3): progressão cuidadosa
+
+  if (painLevel > CLINICAL_PAIN_THRESHOLD) {
     return EXERCISE_DATABASE.filter(e => e.patellarImpact === 'low' && (e.id === 'e1' || e.id === 'e6'));
   }
-  
+
   if (painLevel > 2) {
     return EXERCISE_DATABASE.filter(e => e.patellarImpact === 'low');
   }
 
-  // Pain < 2, allows medium impact cautiously
+  // Dor < 2: permite impacto médio com cautela
   return EXERCISE_DATABASE.filter(e => e.patellarImpact !== 'high');
 };
