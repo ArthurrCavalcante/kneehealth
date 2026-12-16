@@ -17,7 +17,7 @@ A aplicação adota um padrão de clientes desacoplados:
 
 ### 1. Clonar e instalar
 ```bash
-git clone https://github.com/seu-usuario/kneehealth.git
+git clone https://github.com/ArthurrCavalcante/kneehealth.git
 cd KneeHealth
 
 # Instalar dependências do frontend
